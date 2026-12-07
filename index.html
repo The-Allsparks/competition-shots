@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Competition shots</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: "Segoe UI", sans-serif; background: #101218; color: #f4f6fb; }
+  main { max-width: 980px; margin: 0 auto; padding: 12px 12px 48px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 0 0 4px; }
+  p { line-height: 1.35; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.95rem; color: #b7c0d4; margin-top: 12px; }
+  input, textarea { font-size: 1.15rem; padding: 12px; border-radius: 10px; border: 1px solid #3a4258; background: #181c28; color: inherit; width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; }
+  input { font-family: inherit; }
+  .names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  button { font-size: 1.85rem; min-height: 112px; padding: 16px 10px; border: 0; border-radius: 16px; color: #fff; cursor: pointer; font-weight: 650; }
+  kbd { display: block; font-size: 0.95rem; font-weight: 600; letter-spacing: 0.04em; opacity: 0.8; margin-bottom: 6px; font-family: inherit; }
+  .quick, .aim, .stay { display: grid; gap: 12px; margin-top: 12px; }
+  .quick, .stay { grid-template-columns: 1fr 1fr; }
+  .aim { grid-template-columns: 1fr 1fr; }
+  .quick button { min-height: 148px; font-size: 2rem; line-height: 1.15; }
+  .quick button, .aim button, .stay button, #start { width: 100%; }
+  .on { background: #1f8a4c; }
+  .near { background: #c9841a; }
+  .wide { background: #a33b3b; }
+  .in { background: #1f6f8a; }
+  .out { background: #4d566c; }
+  .plain { background: #2a3144; min-height: 84px; font-size: 1.35rem; }
+  #start { background: #1f6f8a; min-height: 96px; font-size: 1.8rem; }
+  #start.running { background: #2a3144; min-height: 72px; font-size: 1.3rem; }
+  button.picked { outline: 4px solid #fff; }
+  .card { background: #181c28; border-radius: 16px; padding: 14px; margin-top: 12px; }
+  .clock { font-size: 7rem; text-align: center; margin: 0; line-height: 0.95; font-variant-numeric: tabular-nums; letter-spacing: -0.04em; }
+  .clock.endgame { color: #f0d48a; }
+  .clock.over { color: #f0a0a0; }
+  .prompt { font-size: 1.45rem; margin: 8px 0 0; text-align: center; }
+  .meta { color: #b7c0d4; margin: 6px 0 0; }
+  .shot { padding: 10px 0; border-bottom: 1px solid #2a3144; font-size: 1.15rem; }
+  .shot:last-child { border-bottom: 0; }
+  @media (max-width: 640px) {
+    .clock { font-size: 5.2rem; }
+    button { font-size: 1.45rem; min-height: 96px; }
+    .quick button { min-height: 120px; font-size: 1.45rem; }
+    .names { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Competition shots</h1>
+  <p class="meta">This page is the web recorder. It does not talk to the robot during the match. Press Start when teleop begins. After the game, add the robot log and sync. The log can be the custom shot log from BumbleBee Shots, the shop file, a TRACE .tlog, a WPILOG, or a CSV.</p>
+
+  <section class="card">
+    <p class="clock" id="clock">2:00</p>
+    <p class="prompt" id="prompt">Ball 1</p>
+    <button id="start" type="button"><kbd>T</kbd>Start teleop</button>
+    <div class="quick">
+      <button class="on" id="on-in" type="button"><kbd>1</kbd>On target<br>Stayed in</button>
+      <button class="out" id="on-out" type="button"><kbd>2</kbd>On target<br>Bounced out</button>
+      <button class="near" id="near" type="button"><kbd>3</kbd>Near miss</button>
+      <button class="wide" id="wide" type="button"><kbd>4</kbd>Wide</button>
+    </div>
+    <div class="row">
+      <button class="plain" id="skip" type="button"><kbd>N</kbd>Didn't see this ball</button>
+      <button class="plain" id="undo" type="button"><kbd>U</kbd>Undo</button>
+      <button class="plain" id="clear" type="button">New match</button>
+    </div>
+  </section>
+
+  <section class="card" id="list"></section>
+
+  <label>Team number
+    <input id="team" inputmode="numeric" placeholder="Team number">
+  </label>
+  <div class="names">
+    <label>Driver
+      <input id="driver" autocomplete="name" placeholder="First driver">
+    </label>
+    <label>Driver 2
+      <input id="driver2" autocomplete="name" placeholder="Second driver">
+    </label>
+  </div>
+  <label>Details
+    <input id="details" placeholder="Match, alliance, what changed">
+  </label>
+
+  <label>Robot log, after the match
+    <textarea id="log" rows="8" placeholder="Paste the log from BumbleBee Shots, or a CSV"></textarea>
+  </label>
+  <label>Or choose the log file
+    <input id="log-file" type="file" accept=".txt,.csv,.tlog,.wpilog,.log,text/plain">
+  </label>
+  <div class="row">
+    <button class="plain" id="sync" type="button">Sync robot log</button>
+  </div>
+  <p class="meta" id="sync-status"></p>
+  <label>Sheet web app, optional
+    <input id="sheet" placeholder="https://script.google.com/.../exec">
+  </label>
+  <p class="meta">The sheet link only stores rows. This page is the recorder. Leave it blank to keep the match on this phone.</p>
+
+  <section class="card">
+    <h2>This match</h2>
+    <p class="meta">Filled balls stayed in. Rings bounced out. Sync fills in rpm and distance from the robot log.</p>
+    <div id="review"></div>
+  </section>
+  <section class="card" id="season-card" style="display:none">
+    <h2>Every match on this sheet</h2>
+    <div id="season"></div>
+  </section>
+</main>
+<script src="review.js"></script>
+<script src="logs.js"></script>
+<script>
+(function () {
+  var KEY = "allsparks-match-watch";
+  var TELEOP = 120;
+  var state = load();
+  var syncedRows = null;
+  var parsed = null;
+  var team = document.getElementById("team");
+  var driver = document.getElementById("driver");
+  var driver2 = document.getElementById("driver2");
+  var details = document.getElementById("details");
+  var sheet = document.getElementById("sheet");
+  team.value = state.team || "";
+  driver.value = state.driver || "";
+  driver2.value = state.driver2 || "";
+  details.value = state.details || "";
+  sheet.value = state.sheet || "";
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return blank();
+      var data = JSON.parse(raw);
+      if (!data || !data.shots) return blank();
+      if (!data.startedAt) data.startedAt = 0;
+      if (!data.team) data.team = "";
+      if (!data.driver2) data.driver2 = "";
+      if (!data.sheet) data.sheet = "";
+      return data;
+    } catch (e) {
+      return blank();
+    }
+  }
+
+  function blank() {
+    return { team: "", driver: "", driver2: "", details: "", sheet: "", shots: [], startedAt: 0 };
+  }
+
+  function oneLine(text) {
+    return String(text || "").replace(/[\r\n\t]/g, " ").trim();
+  }
+
+  function elapsed() {
+    if (!state.startedAt) return null;
+    var t = (Date.now() - state.startedAt) / 1000;
+    if (t < 0) return 0;
+    return t;
+  }
+
+  function formatRemain(left) {
+    var overtime = left < 0;
+    var abs = Math.abs(left);
+    var m = Math.floor(abs / 60);
+    var s = Math.floor(abs % 60);
+    var text = m + ":" + (s < 10 ? "0" : "") + s;
+    return overtime ? "+" + text : text;
+  }
+
+  function stamp(shot) {
+    var t = elapsed();
+    if (t == null) return;
+    shot.seconds = Math.round(t * 1000) / 1000;
+  }
+
+  function timeField(shot) {
+    if (shot.seconds == null || !isFinite(shot.seconds)) return "";
+    return shot.seconds.toFixed(3);
+  }
+
+  function syncText() {
+    var lines = ["watch v2", oneLine(state.team), oneLine(state.driver), oneLine(state.driver2), oneLine(state.details)];
+    for (var i = 0; i < state.shots.length; i++) {
+      var shot = state.shots[i];
+      var aim = shot.skip ? "." : (shot.aim || "");
+      lines.push(aim + "\t" + (shot.stay || "") + "\t" + timeField(shot));
+    }
+    return lines.join("\n");
+  }
+
+  function openShot() {
+    var last = state.shots[state.shots.length - 1];
+    if (!last || last.skip || (last.aim && last.stay)) return null;
+    return last;
+  }
+
+  function save() {
+    syncedRows = null;
+    state.team = team.value;
+    state.driver = driver.value;
+    state.driver2 = driver2.value;
+    state.details = details.value;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    render();
+  }
+
+  function finish(aim, stay) {
+    var shot = openShot();
+    if (shot && !shot.stay) {
+      shot.aim = aim;
+      shot.stay = stay;
+      if (shot.seconds == null || !isFinite(shot.seconds)) stamp(shot);
+      save();
+      return;
+    }
+    shot = { aim: aim, stay: stay };
+    stamp(shot);
+    state.shots.push(shot);
+    save();
+  }
+
+  function skipBall() {
+    var shot = { aim: "", stay: "", skip: true };
+    stamp(shot);
+    state.shots.push(shot);
+    save();
+  }
+
+  function startClock() {
+    if (state.startedAt && !window.confirm("Restart the teleop clock? Balls already marked keep their old times.")) return;
+    state.startedAt = Date.now();
+    save();
+  }
+
+  function wordAim(aim) {
+    if (aim === "on") return "on target";
+    if (aim === "near") return "near miss";
+    if (aim === "wide") return "wide";
+    return "aim not marked";
+  }
+
+  function wordStay(stay) {
+    if (stay === "in") return "stayed in";
+    if (stay === "out") return "bounced out";
+    return "stay not marked";
+  }
+
+  function paintClock() {
+    var el = document.getElementById("clock");
+    var t = elapsed();
+    if (t == null) {
+      el.textContent = "2:00";
+      el.className = "clock";
+      return;
+    }
+    var left = TELEOP - t;
+    el.textContent = formatRemain(left);
+    el.className = "clock" + (left <= 0 ? " over" : left <= 30 ? " endgame" : "");
+  }
+
+  function render() {
+    var current = openShot();
+    var number = current ? state.shots.length : state.shots.length + 1;
+    document.getElementById("prompt").textContent = "Ball " + number;
+    var start = document.getElementById("start");
+    if (state.startedAt) {
+      start.className = "running";
+      start.innerHTML = "<kbd>T</kbd>Restart clock";
+    } else {
+      start.className = "";
+      start.innerHTML = "<kbd>T</kbd>Start teleop";
+    }
+    var html = "";
+    for (var i = 0; i < state.shots.length; i++) {
+      var shot = state.shots[i];
+      var when = "";
+      if (shot.seconds != null && isFinite(shot.seconds)) when = " · " + formatRemain(TELEOP - shot.seconds);
+      var line = shot.skip ? "skipped" : wordAim(shot.aim) + " · " + wordStay(shot.stay);
+      html += "<div class=\"shot\">Ball " + (i + 1) + when + " · " + line + "</div>";
+    }
+    document.getElementById("list").innerHTML = html || "<p class=\"meta\">No balls yet.</p>";
+    paintClock();
+    paintReview();
+  }
+
+  function readLog() {
+    var text = document.getElementById("log").value;
+    if (String(text || "").replace(/^\s+|\s+$/g, "")) return AllsparksLogs.parseText(text, "paste.txt");
+    if (parsed) return parsed;
+    return AllsparksLogs.parseText("", "paste.txt");
+  }
+
+  function pairLog(feeds) {
+    var marks = [];
+    for (var i = 0; i < state.shots.length; i++) {
+      var shot = state.shots[i];
+      marks.push({
+        aim: shot.skip ? "" : (shot.aim || ""),
+        stay: shot.skip ? "" : (shot.stay || ""),
+        seconds: shot.seconds != null && isFinite(shot.seconds) ? shot.seconds : null,
+        skip: !!shot.skip
+      });
+    }
+    var timed = marks.length > 0 && feeds.length > 0;
+    var n;
+    if (timed) {
+      for (n = 0; n < feeds.length; n++) if (feeds[n].seconds == null) timed = false;
+      for (n = 0; n < marks.length; n++) if (marks[n].seconds == null) timed = false;
+    }
+    var paired = 0;
+    var added = 0;
+    var hubOnly = 0;
+    var rows = [];
+    function rowFrom(mark, feed, shotNo) {
+      var aim = mark ? mark.aim : "";
+      var stay = mark ? mark.stay : "";
+      var aimScore = aim === "on" ? 1 : aim === "near" ? 0.5 : aim === "wide" ? 0 : null;
+      var stayScore = stay === "in" ? 1 : stay === "out" ? 0 : null;
+      var seconds = feed && feed.seconds != null ? feed.seconds : (mark ? mark.seconds : null);
+      return {
+        team: state.team,
+        run: 1,
+        driver: state.driver,
+        driver2: state.driver2,
+        details: state.details,
+        shot: shotNo,
+        aim: aim,
+        stay: stay,
+        quality: aimScore == null || stayScore == null ? null : (aimScore + stayScore) / 2,
+        rpm: feed ? feed.rpm : null,
+        inches: feed ? feed.inches : null,
+        teleop: seconds
+      };
+    }
+    if (timed) {
+      var used = [];
+      var cursor = 0;
+      for (n = 0; n < marks.length; n++) {
+        var mark = marks[n];
+        var best = -1;
+        var bestGap = 4;
+        var j;
+        for (j = cursor; j < feeds.length; j++) {
+          if (used[j]) continue;
+          var gap = mark.seconds - feeds[j].seconds;
+          if (gap < 0) gap = -gap;
+          if (feeds[j].seconds > mark.seconds + 4) break;
+          if (gap <= bestGap) {
+            best = j;
+            bestGap = gap;
+          }
+        }
+        if (best < 0) {
+          rows.push(rowFrom(mark, null, rows.length + 1));
+          added += 1;
+          continue;
+        }
+        rows.push(rowFrom(mark, feeds[best], rows.length + 1));
+        used[best] = true;
+        paired += 1;
+        cursor = best + 1;
+      }
+      for (j = 0; j < feeds.length; j++) {
+        if (!used[j]) {
+          rows.push(rowFrom(null, feeds[j], rows.length + 1));
+          hubOnly += 1;
+        }
+      }
+    } else {
+      var count = marks.length > feeds.length ? marks.length : feeds.length;
+      for (n = 0; n < count; n++) {
+        var markN = n < marks.length ? marks[n] : null;
+        var feedN = n < feeds.length ? feeds[n] : null;
+        rows.push(rowFrom(markN, feedN, n + 1));
+        if (markN && feedN) paired += 1;
+        else if (markN) added += 1;
+        else hubOnly += 1;
+      }
+    }
+    return { rows: rows, paired: paired, added: added, hubOnly: hubOnly, timed: timed };
+  }
+
+  function paintReview() {
+    if (!window.AllsparksReview) return;
+    var rows = syncedRows;
+    if (!rows) {
+      rows = [];
+      for (var i = 0; i < state.shots.length; i++) {
+        var shot = state.shots[i];
+        if (shot.skip) continue;
+        rows.push({
+          team: state.team,
+          run: 1,
+          driver: state.driver,
+          driver2: state.driver2,
+          details: state.details,
+          shot: i + 1,
+          aim: shot.aim || "",
+          stay: shot.stay || "",
+          teleop: shot.seconds
+        });
+      }
+    }
+    AllsparksReview.mount(document.getElementById("review"), rows, {
+      empty: "Marked balls show up here. After the match, paste the robot log and sync."
+    });
+  }
+
+  document.getElementById("start").onclick = startClock;
+  document.getElementById("on-in").onclick = function () { finish("on", "in"); };
+  document.getElementById("on-out").onclick = function () { finish("on", "out"); };
+  document.getElementById("near").onclick = function () { finish("near", "out"); };
+  document.getElementById("wide").onclick = function () { finish("wide", "out"); };
+  document.getElementById("skip").onclick = skipBall;
+  document.getElementById("undo").onclick = function () {
+    state.shots.pop();
+    save();
+  };
+  document.getElementById("clear").onclick = function () {
+    if (!window.confirm("Clear this match and the teleop clock?")) return;
+    state.shots = [];
+    state.startedAt = 0;
+    save();
+  };
+  function syncNow() {
+    var status = document.getElementById("sync-status");
+    var read = readLog();
+    if (!state.shots.length) {
+      status.textContent = "Record the match first. Then add the robot log.";
+      return;
+    }
+    if (!read.feeds.length) {
+      status.textContent = read.note || "That file is not a robot log.";
+      return;
+    }
+    var result = pairLog(read.feeds);
+    syncedRows = result.rows;
+    var how = result.timed ? " by the teleop clock" : " in the order they were taken";
+    status.textContent = result.paired + " shots lined up" + how + ". " +
+      result.added + " were only on this page. " +
+      result.hubOnly + " were only on the robot. " + (read.note || "");
+    paintReview();
+    var url = String(sheet.value || "").replace(/^\s+|\s+$/g, "");
+    if (url.indexOf("http") === 0) {
+      fetch(url, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({ rows: result.rows })
+      }).then(function () {
+        status.textContent += " Sent to the sheet. Open the sheet to confirm.";
+      }).catch(function () {
+        status.textContent += " The sheet link did not send.";
+      });
+    }
+  }
+  document.getElementById("sync").onclick = syncNow;
+  document.getElementById("log-file").onchange = function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var bytes = new Uint8Array(reader.result);
+      parsed = AllsparksLogs.parseBytes(bytes, file.name);
+      document.getElementById("log").value = parsed.text || "";
+      syncNow();
+    };
+    reader.readAsArrayBuffer(file);
+  };
+  team.oninput = save;
+  driver.oninput = save;
+  driver2.oninput = save;
+  details.oninput = save;
+  sheet.oninput = function () {
+    state.sheet = sheet.value;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  };
+  document.addEventListener("keydown", function (event) {
+    if (event.repeat) return;
+    if (event.target === team || event.target === driver || event.target === driver2 || event.target === details || event.target === sheet || event.target === document.getElementById("log")) return;
+    var key = event.key;
+    if (key === "1") finish("on", "in");
+    else if (key === "2") finish("on", "out");
+    else if (key === "3") finish("near", "out");
+    else if (key === "4") finish("wide", "out");
+    else if (key === "n" || key === "N") skipBall();
+    else if (key === "u" || key === "U") {
+      state.shots.pop();
+      save();
+    } else if (key === "t" || key === "T") startClock();
+    else return;
+    event.preventDefault();
+  });
+  if (window.SHEET_ROWS && window.SHEET_ROWS.length && window.AllsparksReview) {
+    document.getElementById("season-card").style.display = "block";
+    AllsparksReview.mount(document.getElementById("season"), window.SHEET_ROWS, {
+      empty: "No shots on the sheet yet."
+    });
+  }
+  render();
+  setInterval(paintClock, 200);
+})();
+</script>
+</body>
+</html>
