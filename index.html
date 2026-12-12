@@ -477,6 +477,9 @@
   function postSheet(rows) {
     var url = String(sheet.value || "").replace(/^\s+|\s+$/g, "");
     if (!url) return "Paste the sheet web app link. It ends in /exec.";
+    if (url.indexOf("docs.google.com/spreadsheets") >= 0) {
+      return "That link opens the spreadsheet. In that sheet, choose Extensions, Apps Script, Deploy, New deployment, Web app. Execute as you. Who has access: Anyone. Copy the link that ends in /exec into this box.";
+    }
     if (url.indexOf("script.google.com") < 0 || url.indexOf("/exec") < 0) {
       return "That link is not a sheet web app. Deploy the script and copy the /exec link.";
     }
