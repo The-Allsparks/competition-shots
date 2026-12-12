@@ -72,9 +72,15 @@
 
   <section class="card" id="list"></section>
 
-  <label>Team number
-    <input id="team" inputmode="numeric" placeholder="Team number">
-  </label>
+  <div class="names">
+    <label>Team number
+      <input id="team" inputmode="numeric" placeholder="Team number">
+    </label>
+    <label>Run
+      <input id="run" type="number" min="1" step="1" inputmode="numeric">
+    </label>
+  </div>
+  <p class="meta">New match raises the run. Type a number to use that run instead.</p>
   <div class="names">
     <label>Driver
       <input id="driver" autocomplete="name" placeholder="First driver">
@@ -124,6 +130,7 @@
 (function () {
   var KEY = "allsparks-match-watch";
   var TELEOP = 120;
+  var DEFAULT_SHEET = "https://script.google.com/macros/s/AKfycbwqhkB7DrKt41gkY8m0V5bQNoDUZufzIB3B6cOa01IhssNlGguLIjLosPZ8txhGZi2Sew/exec";
   var state = load();
   var syncedRows = null;
   var parsed = null;
@@ -131,12 +138,14 @@
   var driver = document.getElementById("driver");
   var driver2 = document.getElementById("driver2");
   var details = document.getElementById("details");
+  var run = document.getElementById("run");
   var sheet = document.getElementById("sheet");
   team.value = state.team || "";
   driver.value = state.driver || "";
   driver2.value = state.driver2 || "";
   details.value = state.details || "";
-  sheet.value = state.sheet || "";
+  run.value = String(runNumber());
+  sheet.value = state.sheet || DEFAULT_SHEET;
 
   function load() {
     try {
@@ -147,7 +156,8 @@
       if (!data.startedAt) data.startedAt = 0;
       if (!data.team) data.team = "";
       if (!data.driver2) data.driver2 = "";
-      if (!data.sheet) data.sheet = "";
+      if (!data.sheet) data.sheet = DEFAULT_SHEET;
+      if (!data.run) data.run = 1;
       return data;
     } catch (e) {
       return blank();
@@ -155,7 +165,7 @@
   }
 
   function blank() {
-    return { team: "", driver: "", driver2: "", details: "", sheet: "", shots: [], startedAt: 0 };
+    return { team: "", driver: "", driver2: "", details: "", sheet: DEFAULT_SHEET, run: 1, shots: [], startedAt: 0 };
   }
 
   function oneLine(text) {
@@ -205,12 +215,19 @@
     return last;
   }
 
+  function runNumber() {
+    var n = parseInt(state.run, 10);
+    if (!isFinite(n) || n < 1) return 1;
+    return n;
+  }
+
   function save() {
     syncedRows = null;
     state.team = team.value;
     state.driver = driver.value;
     state.driver2 = driver2.value;
     state.details = details.value;
+    state.run = readRun();
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     render();
   }
@@ -330,7 +347,7 @@
       var seconds = feed && feed.seconds != null ? feed.seconds : (mark ? mark.seconds : null);
       return {
         team: state.team,
-        run: 1,
+        run: runNumber(),
         driver: state.driver,
         driver2: state.driver2,
         details: state.details,
@@ -401,7 +418,7 @@
         if (shot.skip) continue;
         rows.push({
           team: state.team,
-          run: 1,
+          run: runNumber(),
           driver: state.driver,
           driver2: state.driver2,
           details: state.details,
@@ -428,9 +445,12 @@
     save();
   };
   document.getElementById("clear").onclick = function () {
-    if (!window.confirm("Clear this match and the teleop clock?")) return;
+    var next = runNumber() + 1;
+    if (!window.confirm("Clear this match and start run " + next + "?")) return;
     state.shots = [];
     state.startedAt = 0;
+    state.run = next;
+    run.value = String(next);
     save();
   };
   function syncNow() {
@@ -461,7 +481,7 @@
       if (shot.skip) continue;
       rows.push({
         team: state.team,
-        run: 1,
+        run: runNumber(),
         driver: state.driver,
         driver2: state.driver2,
         details: state.details,
@@ -489,11 +509,19 @@
     form.submit();
     return "Posted " + rows.length + " rows. A new tab should say ok. The rows are on the spreadsheet this script is attached to. If the tab says an error, that text is the reason.";
   }
+  function readRun() {
+    var n = parseInt(run.value, 10);
+    if (!isFinite(n) || n < 1) n = 1;
+    run.value = String(n);
+    state.run = n;
+    return n;
+  }
   document.getElementById("save-sheet").onclick = function () {
     state.team = team.value;
     state.driver = driver.value;
     state.driver2 = driver2.value;
     state.details = details.value;
+    state.run = readRun();
     state.sheet = sheet.value;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     document.getElementById("sync-status").textContent = postSheet(currentRows());
@@ -515,13 +543,14 @@
   driver.oninput = save;
   driver2.oninput = save;
   details.oninput = save;
+  run.oninput = save;
   sheet.oninput = function () {
     state.sheet = sheet.value;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   };
   document.addEventListener("keydown", function (event) {
     if (event.repeat) return;
-    if (event.target === team || event.target === driver || event.target === driver2 || event.target === details || event.target === sheet || event.target === document.getElementById("log")) return;
+    if (event.target === team || event.target === driver || event.target === driver2 || event.target === details || event.target === run || event.target === sheet || event.target === document.getElementById("log")) return;
     var key = event.key;
     if (key === "1") finish("on", "in");
     else if (key === "2") finish("on", "out");
