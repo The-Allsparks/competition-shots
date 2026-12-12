@@ -97,10 +97,17 @@
     <button class="plain" id="sync" type="button">Sync robot log</button>
   </div>
   <p class="meta" id="sync-status"></p>
-  <label>Sheet web app, optional
-    <input id="sheet" placeholder="https://script.google.com/.../exec">
+  <label>Sheet web app
+    <input id="sheet" placeholder="https://script.google.com/macros/s/.../exec">
   </label>
-  <p class="meta">The sheet link only stores rows. This page is the recorder. Leave it blank to keep the match on this phone.</p>
+  <div class="row">
+    <button class="plain" id="save-sheet" type="button">Save to sheet</button>
+  </div>
+  <p class="meta">Save to sheet stores the balls on this page. Sync adds rpm and distance from the robot log, then stores those rows too. The link must be the web app /exec address, deployed as Anyone.</p>
+  <form id="sheet-form" method="POST" target="sheet-frame" style="display:none">
+    <input name="payload" id="sheet-payload">
+  </form>
+  <iframe name="sheet-frame" title="sheet" style="display:none"></iframe>
 
   <section class="card">
     <h2>This match</h2>
@@ -435,7 +442,7 @@
       return;
     }
     if (!read.feeds.length) {
-      status.textContent = read.note || "That file is not a robot log.";
+      status.textContent = (read.note || "That file is not a robot log.") + " Save to sheet stores the balls without a log.";
       return;
     }
     var result = pairLog(read.feeds);
@@ -445,20 +452,50 @@
       result.added + " were only on this page. " +
       result.hubOnly + " were only on the robot. " + (read.note || "");
     paintReview();
-    var url = String(sheet.value || "").replace(/^\s+|\s+$/g, "");
-    if (url.indexOf("http") === 0) {
-      fetch(url, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify({ rows: result.rows })
-      }).then(function () {
-        status.textContent += " Sent to the sheet. Open the sheet to confirm.";
-      }).catch(function () {
-        status.textContent += " The sheet link did not send.";
+    status.textContent += " " + postSheet(result.rows);
+  }
+  function currentRows() {
+    if (syncedRows && syncedRows.length) return syncedRows;
+    var rows = [];
+    for (var i = 0; i < state.shots.length; i++) {
+      var shot = state.shots[i];
+      if (shot.skip) continue;
+      rows.push({
+        team: state.team,
+        run: 1,
+        driver: state.driver,
+        driver2: state.driver2,
+        details: state.details,
+        shot: i + 1,
+        aim: shot.aim || "",
+        stay: shot.stay || "",
+        teleop: shot.seconds
       });
     }
+    return rows;
   }
+  function postSheet(rows) {
+    var url = String(sheet.value || "").replace(/^\s+|\s+$/g, "");
+    if (!url) return "Paste the sheet web app link. It ends in /exec.";
+    if (url.indexOf("script.google.com") < 0 || url.indexOf("/exec") < 0) {
+      return "That link is not a sheet web app. Deploy the script and copy the /exec link.";
+    }
+    if (!rows || !rows.length) return "There are no shots to save.";
+    document.getElementById("sheet-payload").value = JSON.stringify({ rows: rows });
+    var form = document.getElementById("sheet-form");
+    form.action = url;
+    form.submit();
+    return "Posted " + rows.length + " rows. Open the sheet. If they are missing, open Extensions → Apps Script, Deploy → Manage deployments, edit the web app, choose New version, Deploy. Execute as you. Who has access: Anyone. Copy that /exec link into the box.";
+  }
+  document.getElementById("save-sheet").onclick = function () {
+    state.team = team.value;
+    state.driver = driver.value;
+    state.driver2 = driver2.value;
+    state.details = details.value;
+    state.sheet = sheet.value;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    document.getElementById("sync-status").textContent = postSheet(currentRows());
+  };
   document.getElementById("sync").onclick = syncNow;
   document.getElementById("log-file").onchange = function () {
     var file = this.files && this.files[0];

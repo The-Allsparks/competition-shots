@@ -34,7 +34,7 @@ Paste a log or choose a file, then **Sync robot log**.
 
 A `.tlog` or `.wpilog` is a time series. A shot is a rising mark on a channel whose name is an index, feed, or shot. Rpm comes from `ActiveRpm` or `MotorTargetRpm`. Distance comes from `HiveIn` when that channel is in inches. Times in those files are seconds from the first record. The custom `log v1` uses seconds since PLAY.
 
-An optional sheet web app link stores the synced rows. The sheet script only appends rows. It is not this page. Deploy it from the robot's BumbleBee Shots setup, execute as you, access Anyone.
+Press **Save to sheet** to store the balls. Paste the web app link that ends in `/exec`. The script is `sheets.gs` in this repo. In the Google Sheet, Extensions → Apps Script, paste it, then Deploy → New deployment → Web app. Execute as you. Who has access: Anyone. After any script change, Deploy → Manage deployments → pencil → New version → Deploy, and copy the new `/exec` link. Saving the script does not update that link.
 
 ## Check the log reader
 
